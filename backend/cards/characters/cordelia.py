@@ -1,0 +1,17 @@
+from cards.core.card import Card
+
+class Cordelia(Card):
+
+    @property
+    def name(self):
+        return "Cordelia Dudley"
+
+    def __init__(self):
+        super().__init__(
+            ink_cost=2,
+            hp=2,
+            atk=1,
+            direction="Straight",
+            sprite="cordelia.png",
+            groups=["Sibling", "Mushy"]
+        )
