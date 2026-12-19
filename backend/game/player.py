@@ -8,6 +8,8 @@ class Player:
         self.discard_pile = []
         self.played_cards = []
 
+        self.board = None
+
         self.ink = 0
         self.tomekeeper_hp = 20
         self.actions_remaining = 3;
@@ -61,3 +63,14 @@ class Player:
         else:
             print(card.name + " couldn't be discarded.")
             return False
+
+    def board_is_full(self):
+        return all(cell is not None
+            for row in self.board
+            for cell in row)
+
+    def board_is_empty(self):
+        return all(cell is None
+            for row in self.board
+            for cell in row)
+

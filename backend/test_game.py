@@ -2,6 +2,7 @@ from game.player import Player
 from game.turn_manager import TurnManager
 from game.deck import create_test_deck
 from game.player_actions import player_actions
+from game.board_manager import BoardManager
 
 def gameLoop():
     while(True):
@@ -19,7 +20,19 @@ def gameLoop():
         match request:
             case "PLAY":
                 card = chooseCard()
-                turnManager.perform_action(currentPlayer, player_actions[request], card)
+                position = choosePosition()
+                if position != None:
+                    turnManager.perform_action(currentPlayer, player_actions[request], card, [int(position[0]),int(position[1])])
+                else:
+                    print("Board is full! Can't play card!")
+
+            case "ATTACK":
+                card = chooseBoardCard()
+                if card != None:
+                    turnManager.perform_action(currentPlayer, player_actions[request], card)
+                else:
+                    print("Board is empty! No cards to attack with!")
+                
 
             case "SKIP":
                 turnManager.end_turn()
@@ -44,6 +57,34 @@ def chooseCard():
             return currentPlayer.hand[int(choice)-1]
         else:
             print("\nNon-Playable Card, Please Try Again.\n")
+
+def choosePosition():
+    currentPlayer = turnManager.get_current_player()
+    if not currentPlayer.board_is_full():
+        while(True):
+            print("Your Board:")
+            print(currentPlayer.board)
+
+            choice = input("\nWhich Position Will You Pick? (Format a 'x,y'): ")
+            if 0 <= int(choice.split(",")[1]) < len(currentPlayer.board[0]) and 0 <= int(choice.split(",")[0]) < len(currentPlayer.board):
+                return choice.split(",")
+            else:
+                print("\nCan't place card there, please select another tile.\n")
+    return None
+
+def chooseBoardCard():
+    currentPlayer = turnManager.get_current_player()
+    if not currentPlayer.board_is_empty():
+        while(True):
+            print("Your Board:")
+            print(currentPlayer.board)
+
+            choice = input("\nWhich Card Will You Pick? (Format a 'x,y'): ")
+            if 0 <= int(choice.split(",")[1]) < len(currentPlayer.board[0]) and 0 <= int(choice.split(",")[0]) < len(currentPlayer.board):
+                return choice.split(",")
+            else:
+                print("\nCan't place card there, please select another tile.\n")
+    return None
 
 
 

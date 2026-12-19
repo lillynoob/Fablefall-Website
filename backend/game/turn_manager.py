@@ -1,4 +1,5 @@
 from game.player_actions import player_actions
+from game.board_manager import BoardManager
 
 class TurnManager:
     
@@ -8,6 +9,7 @@ class TurnManager:
         self.turn_number = 0
         self.actions_per_turn = actionsPerTurn
         self.ink_gain = inkGainPerTurn
+        self.boardManager = BoardManager(playerArray[0],playerArray[1])
 
     # Does the simple starting automatic actions for a player.
     def start_turn(self, player):
@@ -19,19 +21,23 @@ class TurnManager:
 
     # Uses a simple switch and an enum to decide player action. Assume the card has been decided already for this action.
     # We'll use some simple I/O later in a test game to decide which card we're gonna be doing these actions on.
-    def perform_action(self, player, action, card):
+    def perform_action(self, player, action, card, additional_params=None):
         if player.actions_remaining <= 0:
             return
         
         match action:
             case player_actions.PLAY:
-                if player.play(card):
-                    player.actions_remaining -= 1
+                if additional_params != None:
+                    # In this case, Additional Params is an array featuring the Row and Column to place the card.
+                    if player.play(card):
+                        self.boardManager.place_card(player,card,additional_params[0],additional_params[1])
+                        player.actions_remaining -= 1
 
             case player_actions.ATTACK:
                 if card in player.played_cards:
-                    #if card.attack()
-                    print("This is where the card would attack, once we implement that.")
+                    
+                    
+                    
                     player.actions_remaining -= 1
 
             case player_actions.DISCARD:
