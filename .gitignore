@@ -1,0 +1,7 @@
+backend/requirements.txt
+backend/cards/characters/__pycache__/__init__.cpython-315.pyc
+backend/cards/characters/__pycache__/cordelia.cpython-315.pyc
+backend/cards/characters/__pycache__/yvain.cpython-315.pyc
+backend/cards/core/__pycache__/__init__.cpython-315.pyc
+backend/cards/core/__pycache__/actionable.cpython-315.pyc
+backend/cards/core/__pycache__/card.cpython-315.pyc
