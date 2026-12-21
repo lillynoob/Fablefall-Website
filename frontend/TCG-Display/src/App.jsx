@@ -1,121 +1,196 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
+import Card from './components/Card'
+import CardDetails from './components/CardDetails'
+import PlayerInfo from './components/PlayerInfo'
+
 
 function App() {
-  const [count, setCount] = useState(0)
+  const cordelia = {
+    name: "Cordelia Dudley",
+    hp: 2,
+    atk: 1,
+    inkCost: 2,
+    direction: "Straight",
+    image: "/characters/Cordelia.jpg",
+    description: "This card generates 2 ink at the start of your turn while it's in play.",
+    groups: ["Mushy", "Sibling"]
+  }
+
+  const yvain = {
+    name: "Yvain, Father of Lokeron",
+    hp: 5,
+    atk: 6,
+    inkCost: 5,
+    direction: "Three-Way",
+    image: "/characters/Yvain.jpg",
+    description: "When activated, this card makes every Lokeron card do a bonus attack.",
+    groups: ["Lokeron", "Father of Lokeron"]
+  }
+
+  const [selectedCard, setSelectedCard] = useState(null)
+
+  const [hand, setHand] = useState([cordelia, yvain])
+  const [board, setBoard] = useState(Array(6).fill(null))
+  const [offscreenLeft, setOffscreenLeft] = useState(null)
+  const [offscreenRight, setOffscreenRight] = useState(null)
+  const [draggedCardIndex, setDraggedCardIndex] = useState(null)
+
+  const [player, setPlayer] = useState({
+    name: "Player 1",
+    ink: 3,
+    actionsRemaining: 3
+  })
+
+  const [enemy, setEnemy] = useState({
+    name: "Player 2",
+    ink: 3,
+    actionsRemaining: 3
+  })
+
+  function handleDragStart(index) {
+    setDraggedCardIndex(index)
+  }
+
+  function handleDragOver(event) {
+    event.preventDefault()
+  }
+
+  function handleDrop(event, slotIndex) {
+    event.preventDefault()
+
+    if (draggedCardIndex === null) return
+    if (board[slotIndex] !== null) return
+
+    const card = hand[draggedCardIndex]
+
+    const newBoard = [...board]
+    newBoard[slotIndex] = card
+
+    setBoard(newBoard)
+    setHand(hand.filter((_, index) => index !== draggedCardIndex))
+    setDraggedCardIndex(null)
+  }
+
+  function handleDropOffScreen(event, offscreenIndex) {
+    event.preventDefault()
+
+    if (offscreenIndex === 0 && offscreenLeft !== null) return
+    if (offscreenIndex === 1 && offscreenRight !== null) return
+    if (draggedCardIndex === null) return
+
+    const card = hand[draggedCardIndex]
+
+    if(offscreenIndex == 0){
+      setOffscreenLeft(card)
+    } 
+    if (offscreenIndex == 1){
+      setOffscreenRight(card)
+    }
+
+    setHand(hand.filter((_, index) => index !== draggedCardIndex))
+    setDraggedCardIndex(null)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main className="game-container">
+      <aside className="inspector">
+        <CardDetails card={selectedCard} />
+      </aside>
+      
+      <div className="game-content">
+        <header className="game-header">
+          <h1>TCG MATCH</h1>
+          <div className="match-info">
+            <span>Turn 1</span>
+            <span>Player 1's Turn</span>
+          </div>
+        </header>
 
-      <div className="ticks"></div>
+          <div className="match-layout">
+            <div className="enemy-info">
+              <PlayerInfo {...enemy} />
+            </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+            <section className="battlefield">
+              <div className="player-area">
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+                <div className="board-layout">
+                  <div className="board-slot offscreen enemy-hidden">
+                    ???
+                  </div>
+
+                  <div className="board">
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <div className="board-slot" key={i}>
+                        Empty
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="board-slot offscreen enemy-hidden">
+                    ???
+                  </div>
+                </div>
+              </div>
+
+              <div className="battle-divider">- - - - -</div>
+
+              <div className="player-area">
+                <div className="board-layout">
+                  <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 0)}>
+                    {offscreenLeft ? (
+                    <Card key={offscreenLeft.name} {...offscreenLeft} />) : 
+                    "Off-Screen"}
+                  </div>
+
+                  <div className="board">
+                    {board.map((card, index) => (
+                      <div
+                        className="board-slot"
+                        key={index}
+                        onDragOver={handleDragOver}
+                        onDrop={(event) => handleDrop(event, index)}
+                      >
+                        {card ? (
+                        <Card key={card.name} {...card} onClick={() => setSelectedCard(card)} />) : 
+                        "Empty"}
+                      </div>
+                    ))}
+                  </div>
+                
+                <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 1)}>
+                  {offscreenRight ? (
+                  <Card key={offscreenRight.name} {...offscreenRight} />) : 
+                  "Off-Screen"}
+                </div>
+
+              </div>
+              
+            </div>
+
+          </section>
+
+        <div className="player-info-container">
+          <PlayerInfo {...player} />
+        </div>
+        </div>
+
+        <footer className="player-hand">
+          <div className="hand-cards">
+            {hand.map((card, index) => (
+              <Card
+                key={card.name}
+                {...card}
+                onClick={() => setSelectedCard(card)}
+                draggable={true}
+                onDragStart={() => handleDragStart(index)}
+              />
+            ))}
+          </div>
+        </footer>
+      </div>
+    </main>
   )
 }
 
