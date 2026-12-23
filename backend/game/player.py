@@ -14,6 +14,9 @@ class Player:
         self.tomekeeper_hp = 20
         self.actions_remaining = 3;
 
+        self.draw_card()
+        self.draw_card()
+
     # Adds a random card from our deck if there are any to draw.
     def draw_card(self):
         if not self.deck:

@@ -12,6 +12,7 @@ class Cordelia(Card):
             hp=2,
             atk=1,
             direction="Straight",
-            sprite="cordelia.png",
-            groups=["Sibling", "Mushy"]
+            sprite="characters/Cordelia.jpg",
+            groups=["Sibling", "Mushy"],
+            description="Add 2 Ink to the pool at the start of every turn while she is on the board or Off-Screen.",
         )

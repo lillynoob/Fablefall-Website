@@ -1,6 +1,6 @@
-function Card({ name, hp, atk, inkCost, image, onClick, draggable = false, onDragStart }) {
+function Card({ name, hp, atk, inkCost, image, onClick, onContextMenu, resting = false, draggable = false, onDragStart }) {
   return (
-    <button className="card" onClick={onClick} draggable={draggable} onDragStart={onDragStart} type="button">
+    <button className={`card ${resting ? "resting" : ""}`} onClick={onClick} onContextMenu={onContextMenu} draggable={draggable} onDragStart={onDragStart} resting={resting} type="button">
       <h3>{name}</h3>
 
       <div className="card-info">

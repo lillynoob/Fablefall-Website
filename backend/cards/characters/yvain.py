@@ -15,8 +15,9 @@ class Yvain(Card, Actionable):
             hp=5,
             atk=6,
             direction="Three-Way",
-            sprite="yvain.png",
-            groups=["Father of Lokeron", "Lokeron"]
+            sprite="characters/Yvain.jpg",
+            groups=["Father of Lokeron", "Lokeron"],
+            description="Upon activation, all cards under the [Lokeron] group get to do a bonus attack. Yes, all. \nOnly one card of the [Father Of Lokeron] group can be on the board at the same time.",
         )
 
     def actionable(self, board):

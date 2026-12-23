@@ -23,26 +23,42 @@ class TurnManager:
     # We'll use some simple I/O later in a test game to decide which card we're gonna be doing these actions on.
     def perform_action(self, player, action, card, additional_params=None):
         if player.actions_remaining <= 0:
-            return
-        
+            return False
+
         match action:
             case player_actions.PLAY:
-                if additional_params != None:
-                    # In this case, Additional Params is an array featuring the Row and Column to place the card.
-                    if player.play(card):
-                        self.boardManager.place_card(player,card,additional_params[0],additional_params[1])
-                        player.actions_remaining -= 1
+                if additional_params is None:
+                    return False
+
+                row, column = additional_params
+
+                if player.board[row][column] is not None:
+                    return False
+
+                if player.play(card):
+                    self.boardManager.place_card(
+                        player, card, row, column
+                    )
+                    player.actions_remaining -= 1
+                    return True
+
+                return False
 
             case player_actions.ATTACK:
                 if card in player.played_cards:
-                    
-                    
-                    
+                    # Attack logic goes here.
                     player.actions_remaining -= 1
+                    return True
 
             case player_actions.DISCARD:
                 if player.discard(card):
                     player.actions_remaining -= 1
+                    return True
+
+            case player_actions.SKIP:
+                return True
+
+        return False
 
     # Switches play to the other side and allows them to make their choices.
     def end_turn(self):

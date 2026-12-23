@@ -1,52 +1,39 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 import Card from './components/Card'
 import CardDetails from './components/CardDetails'
 import PlayerInfo from './components/PlayerInfo'
-
+import Deck from './components/Deck'
 
 function App() {
-  const cordelia = {
-    name: "Cordelia Dudley",
-    hp: 2,
-    atk: 1,
-    inkCost: 2,
-    direction: "Straight",
-    image: "/characters/Cordelia.jpg",
-    description: "This card generates 2 ink at the start of your turn while it's in play.",
-    groups: ["Mushy", "Sibling"]
-  }
 
-  const yvain = {
-    name: "Yvain, Father of Lokeron",
-    hp: 5,
-    atk: 6,
-    inkCost: 5,
-    direction: "Three-Way",
-    image: "/characters/Yvain.jpg",
-    description: "When activated, this card makes every Lokeron card do a bonus attack.",
-    groups: ["Lokeron", "Father of Lokeron"]
-  }
+  const [game, setGame] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const [selectedCard, setSelectedCard] = useState(null)
 
-  const [hand, setHand] = useState([cordelia, yvain])
+  const [hand, setHand] = useState([])
   const [board, setBoard] = useState(Array(6).fill(null))
+
+  const [player, setPlayer] = useState(null)
+  const [enemy, setEnemy] = useState(null)
+
   const [offscreenLeft, setOffscreenLeft] = useState(null)
   const [offscreenRight, setOffscreenRight] = useState(null)
+
   const [draggedCardIndex, setDraggedCardIndex] = useState(null)
 
-  const [player, setPlayer] = useState({
-    name: "Player 1",
-    ink: 3,
-    actionsRemaining: 3
-  })
+  const [contextMenu, setContextMenu] = useState(null)
 
-  const [enemy, setEnemy] = useState({
-    name: "Player 2",
-    ink: 3,
-    actionsRemaining: 3
-  })
+  const [deck, setDeck] = useState([])
+
+  function convertCard(card) {
+    return {
+      ...card,
+      image: card.sprite
+    }
+  }
 
   function handleDragStart(index) {
     setDraggedCardIndex(index)
@@ -56,20 +43,48 @@ function App() {
     event.preventDefault()
   }
 
-  function handleDrop(event, slotIndex) {
+  async function handleDrop(event, slotIndex) {
     event.preventDefault()
 
     if (draggedCardIndex === null) return
-    if (board[slotIndex] !== null) return
 
-    const card = hand[draggedCardIndex]
+    const row = Math.floor(slotIndex / 3)
+    const column = slotIndex % 3
 
-    const newBoard = [...board]
-    newBoard[slotIndex] = card
+    try {
+        const response = await fetch(
+            `http://localhost:8080/api/games/${game.game_id}/actions`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    hand_index: draggedCardIndex,
+                    row: row,
+                    column: column
+                })
+            }
+        )
 
-    setBoard(newBoard)
-    setHand(hand.filter((_, index) => index !== draggedCardIndex))
-    setDraggedCardIndex(null)
+        const data = await response.json()
+
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to play card")
+        }
+
+        // Replace our local game data with Python's updated state
+        setGame(prevGame => ({
+            ...prevGame,
+            game_state: data.game_state
+        }))
+
+        setDraggedCardIndex(null)
+
+    } catch (error) {
+        console.error(error)
+        alert(error.message)
+    }
   }
 
   function handleDropOffScreen(event, offscreenIndex) {
@@ -92,8 +107,121 @@ function App() {
     setDraggedCardIndex(null)
   }
 
+  async function handleEndTurn() {
+    try {
+        const response = await fetch(
+            `http://localhost:8080/api/games/${game.game_id}/actions`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    action: "SKIP"
+                })
+            }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to end turn")
+        }
+
+        setGame(prevGame => ({
+            ...prevGame,
+            game_state: data.game_state
+        }))
+
+    } catch (error) {
+        console.error(error)
+        alert(error.message)
+    }
+  }
+
+  function handleContextMenu(event, card, location) {
+    event.preventDefault()
+
+    setContextMenu({
+      card: card,
+      location: location,
+      x: event.clientX,
+      y: event.clientY
+    })
+  }
+
+  function drawCard() {
+    if (deck.length === 0) return
+
+    const card = deck[0]
+
+    setHand(prevHand => [...prevHand, card])
+    setDeck(prevDeck => prevDeck.slice(1))
+  }
+
+  useEffect(() => {
+    async function createGame() {
+        try {
+            const response = await fetch(
+                "http://localhost:8080/api/games",
+                {
+                    method: "POST"
+                }
+            )
+
+            if (!response.ok) {
+                throw new Error("Failed to create game!")
+            }
+
+            const data = await response.json()
+
+            setGame(data)
+
+        } catch (error) {
+            setError(error.message)
+
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    createGame()
+
+  }, [])
+
+  useEffect(() => {
+    if (!game) return
+
+    const players = game.game_state.players
+
+    // Load Player 1's hand.
+    setHand(players[0].hand.map(convertCard))
+
+    // Load Player 1's board.
+    setBoard(
+        players[0].board.flat().map(card =>
+            card ? convertCard(card) : null
+        )
+    )
+
+    // Load player information.
+    setPlayer(players[0])
+    setEnemy(players[1])
+
+  }, [game])
+
+  // Test Pages for Parsing Errors
+  if (loading) {
+    return <h1>Creating game...</h1>
+  }
+
+  if (error) {
+      return <h1>Error: {error}</h1>
+  }
+
+  // Actual Page Content
   return (
-    <main className="game-container">
+    <main className="game-container" onClick={() => setContextMenu(null)}>
       <aside className="inspector">
         <CardDetails card={selectedCard} />
       </aside>
@@ -108,14 +236,17 @@ function App() {
         </header>
 
           <div className="match-layout">
+
             <div className="enemy-info">
               <PlayerInfo {...enemy} />
             </div>
 
             <section className="battlefield">
+
               <div className="player-area">
 
                 <div className="board-layout">
+                  <Deck count={0} text="🪦" />
                   <div className="board-slot offscreen enemy-hidden">
                     ???
                   </div>
@@ -131,6 +262,8 @@ function App() {
                   <div className="board-slot offscreen enemy-hidden">
                     ???
                   </div>
+                  
+                  <Deck count={20} />
                 </div>
               </div>
 
@@ -138,10 +271,11 @@ function App() {
 
               <div className="player-area">
                 <div className="board-layout">
+                  
+                  <Deck count={0} text="🪦" />
+
                   <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 0)}>
-                    {offscreenLeft ? (
-                    <Card key={offscreenLeft.name} {...offscreenLeft} />) : 
-                    "Off-Screen"}
+                    {offscreenLeft ? <Card key={offscreenLeft.name} onContextMenu={(event) => handleContextMenu(event, offscreenLeft, "board")} {...offscreenLeft}/> : "Off-Screen"}
                   </div>
 
                   <div className="board">
@@ -152,18 +286,20 @@ function App() {
                         onDragOver={handleDragOver}
                         onDrop={(event) => handleDrop(event, index)}
                       >
-                        {card ? (
-                        <Card key={card.name} {...card} onClick={() => setSelectedCard(card)} />) : 
+                        {card ? 
+                        (<Card key={card.name} {...card} onContextMenu={(event) => handleContextMenu(event, card, "board")} onClick={() => setSelectedCard(card)} />) : 
                         "Empty"}
                       </div>
                     ))}
                   </div>
                 
                 <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 1)}>
-                  {offscreenRight ? (
-                  <Card key={offscreenRight.name} {...offscreenRight} />) : 
-                  "Off-Screen"}
+                  {offscreenRight ? <Card key={offscreenRight.name} onContextMenu={(event) => handleContextMenu(event, offscreenRight, "board")} {...offscreenRight} /> : "Off-Screen"}
                 </div>
+
+                <Deck count={20} />
+
+              
 
               </div>
               
@@ -171,9 +307,14 @@ function App() {
 
           </section>
 
-        <div className="player-info-container">
-          <PlayerInfo {...player} />
-        </div>
+          <div className="player-info-container">
+            <PlayerInfo {...player} />
+
+            <button onClick={handleEndTurn}>
+                End Turn
+            </button>
+          </div>
+        
         </div>
 
         <footer className="player-hand">
@@ -190,6 +331,16 @@ function App() {
           </div>
         </footer>
       </div>
+
+      {contextMenu && (
+        <div className="context-menu" style={{position: "fixed", left: contextMenu.x, top: contextMenu.y}} onClick={(event) => event.stopPropagation()}>
+          <h3>{contextMenu.card.name}</h3>
+          <button onClick={() => setContextMenu(null)}>Attack</button>
+          <button onClick={() => setContextMenu(null)}>Rest</button>
+          <button onClick={() => setContextMenu(null)}>Activate</button>
+          <button onClick={() => setContextMenu(null)}>Discard</button>
+        </div>
+      )}
     </main>
   )
 }

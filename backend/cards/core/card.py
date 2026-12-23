@@ -9,10 +9,12 @@ class Card(ABC):
         hp,
         atk,
         direction,
-        sprite,
-        groups=None
+        sprite="NO-IMG-PATH",
+        groups=None,
+        description="NO-DESC"
     ):
         self.ink_cost = ink_cost
+        self.description = description
 
         self.max_hp = hp
         self.hp = hp

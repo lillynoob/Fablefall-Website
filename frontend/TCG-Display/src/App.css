@@ -372,6 +372,61 @@
   color: #d9bd83;
 }
 
+.card.resting {
+  transform: rotate(90deg);
+}
+
+/* ========================
+CONTEXT MENU (RIGHT-CLICK)
+=========================*/
+.context-menu {
+  z-index: 1000;
+  background: #09090BB2;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 150px;
+}
+
+.context-menu h3 {
+  background-color: #08080a;
+  padding:6px;
+  color: #c4a66a;
+}
+
+.context-menu button {
+  background-color: #08080a;
+  border: 1px solid #c4a66a;
+  color: #c4a66a;
+  border-radius: 12px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+/* =========================
+DECKS
+========================= */
+.deck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  gap: 5px;
+}
+
+.deck-image {
+  width: 65px;
+  height: 95px;
+  border: 2px solid #c4a66a;
+  border-radius: 8px;
+  background: #39313f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: bold;
+}
 
 /* =========================
    RESPONSIVE LAYOUT
