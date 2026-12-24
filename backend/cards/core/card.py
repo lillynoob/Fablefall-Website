@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-
+import uuid
 
 class Card(ABC):
 
@@ -24,6 +24,7 @@ class Card(ABC):
         self.sprite = sprite
 
         self.groups = groups or []
+        self.id = str(uuid.uuid4())
 
     @property
     @abstractmethod

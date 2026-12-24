@@ -1,10 +1,15 @@
 from cards.core.card import Card
+from cards.core.startturnability import StartTurnAbility
 
-class Cordelia(Card):
+class Cordelia(Card,StartTurnAbility):
 
     @property
     def name(self):
         return "Cordelia Dudley"
+
+    def on_start_turn(self, board_manager, owner):
+        owner.gain_ink(2)
+        print(f"{self.name} grants {owner.name} 2 Ink!")
 
     def __init__(self):
         super().__init__(

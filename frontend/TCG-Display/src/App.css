@@ -55,6 +55,14 @@
   font-size: 22px;
 }
 
+.your-turn {
+  background-color: blue;
+}
+
+.enemy-turn {
+  background-color: red;
+}
+
 .match-info {
   display: flex;
   gap: 16px;
@@ -189,6 +197,18 @@
   color: white;
 }
 
+.active-player {
+    border: 2px solid #c5a66b;
+    box-shadow: 0 0 12px rgba(197, 166, 107, 0.4);
+    transition: all 0.3s ease;
+}
+
+.inactive-player {
+    border: 2px solid transparent;
+    opacity: 0.65;
+    transition: all 0.3s ease;
+}
+
 .player-area {
   display: flex;
   flex-direction: column;
@@ -250,6 +270,59 @@
   padding: 48px;
 }
 
+/* =========================
+    ERROR MESSAGES
+========================= */
+.notification {
+    position: fixed;
+    bottom: 25px;
+    left: 50%;
+    padding: 12px 24px;
+    border-radius: 10px;
+    z-index: 1000;
+    transform: translateX(-50%);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.notification.error {
+    background: #633C32;
+    border: 1px solid #C77969;
+    color: white;
+}
+
+.notification.success {
+    background: #294D3B;
+    border: 1px solid #70B58A;
+    color: white;
+}
+
+.notification.warning {
+    background: #51452D;
+    border: 1px solid #F5D48B;
+    color: white;
+}
+
+.notification.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.notification.hide {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    pointer-events: none;
+}
+
+@keyframes notification-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
 
 /* =========================
    PLAYER HAND

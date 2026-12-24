@@ -4,14 +4,24 @@ import Card from './components/Card'
 import CardDetails from './components/CardDetails'
 import PlayerInfo from './components/PlayerInfo'
 import Deck from './components/Deck'
+import Notification from './components/Notification'
+import { io } from "socket.io-client"
 
 function App() {
+  const [screen, setScreen] = useState("lobby")
+  const [gameIdInput, setGameIdInput] = useState("")
+  const [myPlayerIndex, setMyPlayerIndex] = useState(null)
+  const [createdGameId, setCreatedGameId] = useState(null)
+  const [playerToken, setPlayerToken] = useState(null)
 
   const [game, setGame] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
+  const [notification, setNotification] = useState(null)
+
   const [selectedCard, setSelectedCard] = useState(null)
+
 
   const [hand, setHand] = useState([])
   const [board, setBoard] = useState(Array(6).fill(null))
@@ -28,6 +38,60 @@ function App() {
 
   const [deck, setDeck] = useState([])
 
+  const isMyTurn = game
+    ? game.game_state.currentPlayer === 0
+    : false;
+
+
+  async function handleCreateGame() {
+    try {
+        const response = await fetch(
+            "http://localhost:8080/api/games",
+            { method: "POST" }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+            throw new Error(data.error)
+        }
+
+        setGame(data)
+        setCreatedGameId(data.game_id)
+        setMyPlayerIndex(data.player_index)
+        setPlayerToken(data.player_token)
+        setScreen("waiting")
+
+    } catch (error) {
+        console.error(error)
+        showNotification("Error", "Could not create game.")
+    }
+  }
+
+  async function handleJoinGame() {
+    try {
+        const response = await fetch(
+            `http://localhost:8080/api/games/${gameIdInput}/join`,
+            { method: "POST" }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+            throw new Error(data.error)
+        }
+
+        setGame(data)
+        setMyPlayerIndex(data.player_index)
+        setPlayerToken(data.player_token)
+        setScreen("game")
+
+    } catch (error) {
+        console.error(error)
+        showNotification("Join Failed", "Could not join that game.")
+    }
+  }
+
   function convertCard(card) {
     return {
       ...card,
@@ -36,111 +100,163 @@ function App() {
   }
 
   function handleDragStart(index) {
+    if (!isMyTurn) return
     setDraggedCardIndex(index)
   }
 
   function handleDragOver(event) {
+    if (!isMyTurn) return
     event.preventDefault()
   }
 
+
   async function handleDrop(event, slotIndex) {
-    event.preventDefault()
+      event.preventDefault();
 
-    if (draggedCardIndex === null) return
+      if (!isMyTurn) return;
+      if (draggedCardIndex === null) return;
 
-    const row = Math.floor(slotIndex / 3)
-    const column = slotIndex % 3
+      if (!game?.game_id || !playerToken) {
+          showNotification("Action Failed!", "Missing game or player information.", "error");
+          return;
+      }
 
-    try {
-        const response = await fetch(
-            `http://localhost:8080/api/games/${game.game_id}/actions`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    hand_index: draggedCardIndex,
-                    row: row,
-                    column: column
-                })
-            }
-        )
+      const row = Math.floor(slotIndex / 3);
+      const column = slotIndex % 3;
 
-        const data = await response.json()
+      const requestBody = {
+          action: "PLAY",
+          hand_index: draggedCardIndex,
+          row: row,
+          column: column,
+          player_token: playerToken
+      };
 
-        if (!response.ok) {
-            throw new Error(data.error || "Failed to play card")
-        }
+      try {
+          const response = await fetch(
+              `http://localhost:8080/api/games/${game.game_id}/actions`,
+              {
+                  method: "POST",
+                  headers: {
+                      "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify(requestBody)
+              }
+          );
 
-        // Replace our local game data with Python's updated state
-        setGame(prevGame => ({
-            ...prevGame,
-            game_state: data.game_state
-        }))
+          const result = await response.json();
 
-        setDraggedCardIndex(null)
+          if (!response.ok) {
+              throw new Error(result.error || "Failed to play card.");
+          }
 
-    } catch (error) {
-        console.error(error)
-        alert(error.message)
-    }
+          setGame(prevGame => ({
+              ...prevGame,
+              game_state: result.game_state
+          }));
+
+          setDraggedCardIndex(null);
+
+          console.log("Card successfully played!");
+
+      } catch (error) {
+          console.error("Play error:", error);
+
+          showNotification(
+              "Action Failed!",
+              error.message,
+              "error"
+          );
+      }
   }
 
   function handleDropOffScreen(event, offscreenIndex) {
-    event.preventDefault()
+      event.preventDefault();
 
-    if (offscreenIndex === 0 && offscreenLeft !== null) return
-    if (offscreenIndex === 1 && offscreenRight !== null) return
-    if (draggedCardIndex === null) return
+      if (!isMyTurn) return;
+      if (draggedCardIndex === null) return;
 
-    const card = hand[draggedCardIndex]
+      const card = hand[draggedCardIndex];
 
-    if(offscreenIndex == 0){
-      setOffscreenLeft(card)
-    } 
-    if (offscreenIndex == 1){
-      setOffscreenRight(card)
-    }
+      if (!card) return;
 
-    setHand(hand.filter((_, index) => index !== draggedCardIndex))
-    setDraggedCardIndex(null)
+      if (offscreenIndex === 0) {
+        if (offscreenLeft !== null) return;
+        setOffscreenLeft(card);
+      }
+      else if (offscreenIndex === 1) {
+        if (offscreenRight !== null) return;
+        setOffscreenRight(card);
+      }
+      else {
+        return;
+      }
+
+      setHand(prevHand =>
+        prevHand.filter((_, index) => index !== draggedCardIndex)
+      );
+
+      setDraggedCardIndex(null);
   }
 
   async function handleEndTurn() {
-    try {
-        const response = await fetch(
-            `http://localhost:8080/api/games/${game.game_id}/actions`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    action: "SKIP"
-                })
-            }
-        )
+      if (!isMyTurn) return;
 
-        const data = await response.json()
+      if (!game?.game_id || !playerToken) {
+          showNotification(
+              "Action Failed!",
+              "Missing game or player information.",
+              "error"
+          );
+          return;
+      }
 
-        if (!response.ok) {
-            throw new Error(data.error || "Failed to end turn")
-        }
+      const requestBody = {
+          action: "SKIP",
+          player_token: playerToken
+      };
 
-        setGame(prevGame => ({
-            ...prevGame,
-            game_state: data.game_state
-        }))
+      try {
+          const response = await fetch(
+              `http://localhost:8080/api/games/${game.game_id}/actions`,
+              {
+                  method: "POST",
+                  headers: {
+                      "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify(requestBody)
+              }
+          );
 
-    } catch (error) {
-        console.error(error)
-        alert(error.message)
-    }
+          const result = await response.json();
+
+          if (!response.ok) {
+              throw new Error(result.error || "Could not end turn.");
+          }
+
+          setGame(prevGame => ({
+              ...prevGame,
+              game_state: result.game_state
+          }));
+
+          console.log("Turn ended successfully!");
+
+      } catch (error) {
+          console.error("End turn error:", error);
+
+          showNotification(
+              "Action Failed!",
+              error.message,
+              "error"
+          );
+      }
   }
+
 
   function handleContextMenu(event, card, location) {
     event.preventDefault()
+
+    if (!isMyTurn) return
 
     setContextMenu({
       card: card,
@@ -150,20 +266,11 @@ function App() {
     })
   }
 
-  function drawCard() {
-    if (deck.length === 0) return
-
-    const card = deck[0]
-
-    setHand(prevHand => [...prevHand, card])
-    setDeck(prevDeck => prevDeck.slice(1))
-  }
-
   useEffect(() => {
     async function createGame() {
         try {
             const response = await fetch(
-                "http://localhost:8080/api/games",
+                "http://127.0.0.1:8080/api/games",
                 {
                     method: "POST"
                 }
@@ -210,6 +317,108 @@ function App() {
 
   }, [game])
 
+  function showNotification(title, message, type = "error") {
+    setNotification({ title, message, type })
+  }
+
+  async function handleAttack(attacker, target = null) {
+    setContextMenu(null)
+
+    if (!isMyTurn) return
+
+    const body = {
+      action: "ATTACK",
+      attacker_id: attacker.id,
+      player_token: playerToken
+    }
+
+    // Reticle attacks need target coordinates.
+    if (target !== null) {
+        body.target_row = target.row
+        body.target_column = target.column
+    }
+
+    console.log("ATTACK REQUEST:", body)
+    console.log("ATTACKER:", attacker)
+    console.log("MY TURN:", isMyTurn)
+
+    try {
+        const response = await fetch(
+            `http://localhost:8080/api/games/${game.game_id}/actions`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(body)
+            }
+        )
+
+        const result = await response.json()
+
+        if (!response.ok) {
+            showNotification("Attack Failed!", result.error, "error")
+            return
+        }
+
+        // Preserve game_id and replace the game state.
+        setGame(prevGame => ({
+            ...prevGame,
+            game_state: result.game_state
+        }))
+
+        showNotification(
+            "Attack Successful!",
+            `${attacker.name} attacked!`,
+            "success"
+        )
+
+    } catch (error) {
+        console.error(error)
+
+        showNotification(
+            "Connection Error!",
+            "Could not communicate with the game server.",
+            "error"
+        )
+    }
+  }
+
+  useEffect(() => {
+      if (!game?.game_id) return
+
+      const socket = io("http://localhost:8080")
+
+      socket.on("connect", () => {
+          console.log("Connected!", socket.id)
+
+          socket.emit("join_game", {
+            game_id: game.game_id,
+            player_token: playerToken
+          })
+      })
+
+      socket.on("player_joined", () => {
+          console.log("Player 2 joined!")
+          setScreen("game")
+      })
+
+      socket.on("game_update", (updatedGameState) => {
+        console.log("Received game update!");
+
+        setGame(prevGame => ({
+          ...prevGame,
+          game_state: updatedGameState
+        }));
+      });
+
+      return () => {
+          socket.disconnect()
+      }
+  }, [game?.game_id, playerToken])
+
+
+
   // Test Pages for Parsing Errors
   if (loading) {
     return <h1>Creating game...</h1>
@@ -219,7 +428,72 @@ function App() {
       return <h1>Error: {error}</h1>
   }
 
-  // Actual Page Content
+  // Page Content for join screen
+  if (screen === "lobby") {
+    return (
+        <div className="lobby">
+            <h1>FABLEFALL</h1>
+
+            <section>
+              <h2>Create a Game</h2>
+
+              <button onClick={handleCreateGame}>
+                  Create Game
+              </button>
+
+              {createdGameId && (
+                  <div>
+                      <p>Your Game ID:</p>
+                      <strong>{createdGameId}</strong>
+
+                      <button
+                          onClick={() => navigator.clipboard.writeText(createdGameId)}
+                      >
+                          Copy Game ID
+                      </button>
+                  </div>
+              )}
+            </section>
+
+            <section>
+                <h2>Join a Game</h2>
+
+                <input
+                    value={gameIdInput}
+                    onChange={(e) => setGameIdInput(e.target.value)}
+                    placeholder="Enter Game ID"
+                />
+
+                <button onClick={handleJoinGame}>
+                    Join Game
+                </button>
+            </section>
+        </div>
+    )
+  }
+
+  // Waiting for Player 2 Screen
+  if (screen === "waiting") {
+    return (
+        <div className="lobby">
+            <h1>Waiting for Player 2...</h1>
+
+            <p>Share this code with your opponent:</p>
+
+            <h2>{createdGameId}</h2>
+
+            <button
+                onClick={() => navigator.clipboard.writeText(createdGameId)}
+            >
+                Copy Game ID
+            </button>
+
+            <p>Waiting for someone to join!</p>
+        </div>
+    )
+  }
+
+  // Actual Page Content for Battles
   return (
     <main className="game-container" onClick={() => setContextMenu(null)}>
       <aside className="inspector">
@@ -230,41 +504,54 @@ function App() {
         <header className="game-header">
           <h1>TCG MATCH</h1>
           <div className="match-info">
-            <span>Turn 1</span>
-            <span>Player 1's Turn</span>
+              <div className={game.game_state.currentPlayer === 0
+                              ? "your-turn"
+                              : "enemy-turn"}>
+                Turn {game?.game_state.turnNumber}
+
+                {isMyTurn ? " — Your Turn" : " — Opponent's Turn"}
+              </div>
           </div>
         </header>
 
           <div className="match-layout">
+            <Notification notification={notification} setNotification={setNotification}/>
 
             <div className="enemy-info">
-              <PlayerInfo {...enemy} />
+              <PlayerInfo {...enemy} isActive={!isMyTurn}/>
             </div>
 
             <section className="battlefield">
 
               <div className="player-area">
-
                 <div className="board-layout">
-                  <Deck count={0} text="🪦" />
                   <div className="board-slot offscreen enemy-hidden">
                     ???
                   </div>
 
                   <div className="board">
-                    {Array.from({ length: 6 }, (_, i) => (
-                      <div className="board-slot" key={i}>
-                        Empty
-                      </div>
-                    ))}
-                  </div>
+                    {enemy?.board?.slice().reverse().flat().map((card, i) => {
+                      const displayCard = card ? convertCard(card) : null;
 
+                      return (
+                        <div className="board-slot" key={card?.id ?? i}>
+                          {displayCard ? (
+                            <Card
+                              {...displayCard}
+                              onClick={() => setSelectedCard(displayCard)}
+                            />
+                          ) : (
+                            "Empty"
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                   <div className="board-slot offscreen enemy-hidden">
                     ???
                   </div>
-                  
-                  <Deck count={20} />
                 </div>
+
               </div>
 
               <div className="battle-divider">- - - - -</div>
@@ -272,7 +559,6 @@ function App() {
               <div className="player-area">
                 <div className="board-layout">
                   
-                  <Deck count={0} text="🪦" />
 
                   <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 0)}>
                     {offscreenLeft ? <Card key={offscreenLeft.name} onContextMenu={(event) => handleContextMenu(event, offscreenLeft, "board")} {...offscreenLeft}/> : "Off-Screen"}
@@ -297,7 +583,6 @@ function App() {
                   {offscreenRight ? <Card key={offscreenRight.name} onContextMenu={(event) => handleContextMenu(event, offscreenRight, "board")} {...offscreenRight} /> : "Off-Screen"}
                 </div>
 
-                <Deck count={20} />
 
               
 
@@ -308,7 +593,7 @@ function App() {
           </section>
 
           <div className="player-info-container">
-            <PlayerInfo {...player} />
+            <PlayerInfo {...player} isActive={isMyTurn} />
 
             <button onClick={handleEndTurn}>
                 End Turn
@@ -321,7 +606,7 @@ function App() {
           <div className="hand-cards">
             {hand.map((card, index) => (
               <Card
-                key={card.name}
+                key={index}
                 {...card}
                 onClick={() => setSelectedCard(card)}
                 draggable={true}
@@ -335,7 +620,7 @@ function App() {
       {contextMenu && (
         <div className="context-menu" style={{position: "fixed", left: contextMenu.x, top: contextMenu.y}} onClick={(event) => event.stopPropagation()}>
           <h3>{contextMenu.card.name}</h3>
-          <button onClick={() => setContextMenu(null)}>Attack</button>
+          <button onClick={() => handleAttack(contextMenu.card)}>Attack</button>
           <button onClick={() => setContextMenu(null)}>Rest</button>
           <button onClick={() => setContextMenu(null)}>Activate</button>
           <button onClick={() => setContextMenu(null)}>Discard</button>
