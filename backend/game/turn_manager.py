@@ -2,6 +2,7 @@ from cards.characters.ozzie import Ozzie
 from cards.core.startturnability import StartTurnAbility
 from game.player_actions import player_actions
 from game.board_manager import BoardManager
+from cards.core.actionable import Actionable
 
 class TurnManager:
     
@@ -18,22 +19,22 @@ class TurnManager:
         player.draw_card()
 
         opponent = self.boardManager.get_opponent(player)
+        ink_loss = 0
 
         # Check whether the opponent has an Ozzie.
-        enemy_blocks_ink = any(
+        if any(
             isinstance(card, Ozzie)
             for card in opponent.played_cards
-        )
+        ):
+            ink_loss = 1
 
-        if not enemy_blocks_ink:
-            player.gain_ink(self.ink_gain)
+        player.gain_ink(self.ink_gain-ink_loss)
 
         player.actions_remaining = self.actions_per_turn
 
         self.trigger_start_turn_abilities(player)
 
     # Uses a simple switch and an enum to decide player action. Assume the card has been decided already for this action.
-    # We'll use some simple I/O later in a test game to decide which card we're gonna be doing these actions on.
     def perform_action(self, player, action, card, additional_params=None):
         if player.actions_remaining <= 0:
             return False
@@ -53,6 +54,7 @@ class TurnManager:
                         player, card, row, column
                     )
                     player.actions_remaining -= 1
+                    self.check_end_turn()
                     return True
 
                 return False
@@ -69,14 +71,64 @@ class TurnManager:
                     selected_target
                 ):
                     player.actions_remaining -= 1
+                    self.check_end_turn()
                     return True
 
                 return False
 
             case player_actions.DISCARD:
+
+                if card not in player.played_cards:
+                    return False
+
+                position = self.boardManager.get_card_position(player, card)
+
+                if position is None:
+                    return False
+
+                row, column = position
+
                 if player.discard(card):
+                    player.board[row][column] = None
                     player.actions_remaining -= 1
+                    self.check_end_turn()
                     return True
+
+                return False
+
+            case player_actions.REST:
+
+                if card not in player.played_cards:
+                    return False
+
+                if card.resting:
+                    return False
+
+                position = self.boardManager.get_card_position(player, card)
+
+                if position is None:
+                    return False
+
+                card.resting = True
+                player.actions_remaining -= 1
+
+                self.check_end_turn()
+
+                return True
+
+            case player_actions.ACTIVATE:
+                if card not in player.played_cards:
+                    return False
+
+                if not isinstance(card, Actionable):
+                    return False
+
+                if not card.actionable(self.boardManager, player):
+                    return False
+
+                player.actions_remaining -= 1
+                self.check_end_turn()
+                return True
 
             case player_actions.SKIP:
                 return True
@@ -101,3 +153,9 @@ class TurnManager:
     # Helper method, returns the current player **object** rather than the **index**.
     def get_current_player(self):
         return self.player_array[self.current_player]
+
+    def check_end_turn(self):
+        current_player = self.get_current_player()
+
+        if current_player.actions_remaining <= 0:
+            self.end_turn()

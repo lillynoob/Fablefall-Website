@@ -20,9 +20,15 @@ class Yvain(Card, Actionable):
             description="Upon activation, all cards under the [Lokeron] group get to do a bonus attack. Yes, all. \nOnly one card of the [Father Of Lokeron] group can be on the board at the same time.",
         )
 
-    def actionable(self, board):
+    def actionable(self, board, owner):
+        if self.resting:
+            return False
+
         lokeron_cards = board.get_cards_by_group("Lokeron")
 
         for card in lokeron_cards:
             if card is not self:
                 board.perform_bonus_attack(card)
+
+        self.resting = True
+        return True

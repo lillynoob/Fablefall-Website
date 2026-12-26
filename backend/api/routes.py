@@ -24,6 +24,7 @@ def serialize_card(card):
         "sprite": card.sprite,
         "groups": card.groups,
         "image": card.sprite,
+        "resting": card.resting,
         "id": card.id
     }
 
@@ -149,11 +150,6 @@ def perform_game_action(game_id):
     token = data.get("player_token")
     sessions = game_sessions[game_id]
 
-    print("GAME ID:", game_id)
-    print("RECEIVED TOKEN:", repr(token))
-    print("STORED SESSIONS:", sessions)
-    print("TOKEN MATCH:", token in sessions)
-
     if token not in sessions:
         return jsonify({"error": "Invalid player token"}), 403
 
@@ -183,10 +179,13 @@ def perform_game_action(game_id):
         if attacker is None:
             return jsonify({"error": "Invalid attacking card"}), 400
 
+        if attacker.resting:
+            return jsonify({"error": "Card is resting."}), 400
+
         # Reticle attacks require target coordinates.
         selected_target = None
 
-        if attacker.direction == "RETICLE":
+        if attacker.direction == "Reticle":
             target_row = data.get("target_row")
             target_column = data.get("target_column")
 
@@ -217,7 +216,101 @@ def perform_game_action(game_id):
             "game_state": serialize_game(turn_manager, player_index)
         })
     
-    
+    if data.get("action") == "DISCARD":
+        card_id = data.get("card_id")
+        card = None
+
+        # Find the card on the current player's board.
+        for row in player.board:
+            for board_card in row:
+                if board_card is not None and board_card.id == card_id:
+                    card = board_card
+                    break
+
+            if card is not None:
+                break
+
+        if card is None:
+            return jsonify({"error": "Invalid card"}), 400
+
+        success = turn_manager.perform_action(
+            player,
+            player_actions.DISCARD,
+            card
+        )
+
+        if not success:
+            return jsonify({"error": "Discard failed"}), 400
+
+        broadcast_game_state(game_id, turn_manager)
+
+        return jsonify({
+            "success": True,
+            "game_state": serialize_game(turn_manager, player_index)
+        })
+
+    if data.get("action") == "REST":
+        card_id = data.get("card_id")
+        card = None
+
+        # Find the card on the current player's board.
+        for row in player.board:
+            for board_card in row:
+                if board_card is not None and board_card.id == card_id:
+                    card = board_card
+                    break
+
+            if card is not None:
+                break
+        
+        success = turn_manager.perform_action(
+            player,
+            player_actions.REST,
+            card
+        )
+
+        if not success:
+            return jsonify({"error": "Cannot rest"}), 400
+
+        broadcast_game_state(game_id, turn_manager)
+
+        return jsonify({
+            "success": True,
+            "game_state": serialize_game(turn_manager, player_index)
+        })
+
+    if data.get("action") == "ACTIVATE":
+        card_id = data.get("card_id")
+        card = None
+
+        # Find the card on the current player's board.
+        for row in player.board:
+            for board_card in row:
+                if board_card is not None and board_card.id == card_id:
+                    card = board_card
+                    break
+
+            if card is not None:
+                break
+
+        if card is None:
+            return jsonify({"error": "Invalid card"}), 400
+
+        success = turn_manager.perform_action(
+            player,
+            player_actions.ACTIVATE,
+            card
+        )
+
+        if not success:
+            return jsonify({"error": "Activation failed"}), 400
+
+        broadcast_game_state(game_id, turn_manager)
+
+        return jsonify({
+            "success": True,
+            "game_state": serialize_game(turn_manager, player_index)
+        })
 
     if data.get("action") == "SKIP":
         success = turn_manager.perform_action(
@@ -237,6 +330,8 @@ def perform_game_action(game_id):
             "success": True,
             "game_state": serialize_game(turn_manager, player_index)
         })
+
+    
 
 
     # Get the requested card from the player's hand

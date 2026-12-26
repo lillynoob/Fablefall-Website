@@ -54,13 +54,13 @@ class BoardManager:
 
         match attacker.direction:
 
-            case "STRAIGHT":
+            case "Straight":
                 target = self.get_first_in_column(enemy_board, column)
 
                 if target is not None:
                     targets.append(target)
 
-            case "DIAGONAL":
+            case "Diagonal":
                 for target_column in [column - 1, column + 1]:
                     if 0 <= target_column < 3:
                         target = self.get_first_in_column(enemy_board, target_column)
@@ -68,14 +68,14 @@ class BoardManager:
                         if target is not None:
                             targets.append(target)
 
-            case "THREE_WAY":
+            case "Three-Way":
                 for target_column in range(3):
                     target = self.get_first_in_column(enemy_board, target_column)
 
                     if target is not None:
                         targets.append(target)
 
-            case "RETICLE":
+            case "Reticle":
                 for enemy_row in range(2):
                     for enemy_column in range(3):
                         card = enemy_board[enemy_row][enemy_column]

@@ -199,6 +199,63 @@ function App() {
       setDraggedCardIndex(null);
   }
 
+  async function handleDiscard(card) {
+
+      setContextMenu(null)
+
+      if (!isMyTurn) return
+
+      const body = {
+          action: "DISCARD",
+          card_id: card.id,
+          player_token: playerToken
+      }
+
+      try {
+          const response = await fetch(
+              `http://localhost:8080/api/games/${game.game_id}/actions`,
+              {
+                  method: "POST",
+                  headers: {
+                      "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify(body)
+              }
+          )
+
+          const result = await response.json()
+
+          if (!response.ok) {
+              showNotification(
+                  "Discard Failed!",
+                  result.error,
+                  "error"
+              )
+              return
+          }
+
+          setGame(prevGame => ({
+              ...prevGame,
+              game_state: result.game_state
+          }))
+
+          showNotification(
+              "Discard Successful!",
+              `${card.name} was discarded!`,
+              "success"
+          )
+
+      } catch (error) {
+          console.error(error)
+
+          showNotification(
+              "Connection Error!",
+              "Could not communicate with the game server.",
+              "error"
+          )
+      }
+  }
+
   async function handleEndTurn() {
       if (!isMyTurn) return;
 
@@ -338,10 +395,6 @@ function App() {
         body.target_column = target.column
     }
 
-    console.log("ATTACK REQUEST:", body)
-    console.log("ATTACKER:", attacker)
-    console.log("MY TURN:", isMyTurn)
-
     try {
         const response = await fetch(
             `http://localhost:8080/api/games/${game.game_id}/actions`,
@@ -381,6 +434,98 @@ function App() {
             "Could not communicate with the game server.",
             "error"
         )
+    }
+  }
+
+  async function handleResting(card) {
+
+      setContextMenu(null)
+
+      if (!isMyTurn) return
+
+      const body = {
+          action: "REST",
+          card_id: card.id,
+          player_token: playerToken
+      }
+
+      try {
+          const response = await fetch(
+              `http://localhost:8080/api/games/${game.game_id}/actions`,
+              {
+                  method: "POST",
+                  headers: {
+                      "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify(body)
+              }
+          )
+
+          const result = await response.json()
+
+          if (!response.ok) {
+              showNotification(
+                  "Rest Failed!",
+                  result.error,
+                  "error"
+              )
+              return
+          }
+
+          setGame(prevGame => ({
+              ...prevGame,
+              game_state: result.game_state
+          }))
+
+          showNotification(
+              "Rest Successful!",
+              `${card.name} is now resting!`,
+              "success"
+          )
+
+      } catch (error) {
+          console.error(error)
+
+          showNotification(
+              "Connection Error!",
+              "Could not communicate with the game server.",
+              "error"
+          )
+      }
+  }
+
+  async function handleActivate(card) {
+    setContextMenu(null)
+
+    try {
+        const response = await fetch(
+            `${SERVER_URL}/api/games/${gameId}/actions`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    action: "ACTIVATE",
+                    card_id: card.id,
+                    player_token: playerToken
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            showNotification(data.error || "Activation failed");
+            return;
+        }
+
+        setGame(data.game_state);
+        showNotification(`${card.name} activated!`);
+
+    } catch (error) {
+        console.error("Activation error:", error);
+        showNotification("Could not activate card.");
     }
   }
 
@@ -538,6 +683,7 @@ function App() {
                           {displayCard ? (
                             <Card
                               {...displayCard}
+                              resting={displayCard.resting}
                               onClick={() => setSelectedCard(displayCard)}
                             />
                           ) : (
@@ -561,7 +707,7 @@ function App() {
                   
 
                   <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 0)}>
-                    {offscreenLeft ? <Card key={offscreenLeft.name} onContextMenu={(event) => handleContextMenu(event, offscreenLeft, "board")} {...offscreenLeft}/> : "Off-Screen"}
+                    {offscreenLeft ? <Card key={offscreenLeft.name} resting = {offscreenLeft.resting} onContextMenu={(event) => handleContextMenu(event, offscreenLeft, "board")} {...offscreenLeft}/> : "Off-Screen"}
                   </div>
 
                   <div className="board">
@@ -573,14 +719,14 @@ function App() {
                         onDrop={(event) => handleDrop(event, index)}
                       >
                         {card ? 
-                        (<Card key={card.name} {...card} onContextMenu={(event) => handleContextMenu(event, card, "board")} onClick={() => setSelectedCard(card)} />) : 
+                        (<Card key={card.name} {...card} resting = {card.resting} onContextMenu={(event) => handleContextMenu(event, card, "board")} onClick={() => setSelectedCard(card)} />) : 
                         "Empty"}
                       </div>
                     ))}
                   </div>
                 
                 <div className="board-slot offscreen" onDragOver={handleDragOver} onDrop={(event) => handleDropOffScreen(event, 1)}>
-                  {offscreenRight ? <Card key={offscreenRight.name} onContextMenu={(event) => handleContextMenu(event, offscreenRight, "board")} {...offscreenRight} /> : "Off-Screen"}
+                  {offscreenRight ? <Card key={offscreenRight.name} resting = {offscreenRight.resting} onContextMenu={(event) => handleContextMenu(event, offscreenRight, "board")} {...offscreenRight} /> : "Off-Screen"}
                 </div>
 
 
@@ -621,9 +767,9 @@ function App() {
         <div className="context-menu" style={{position: "fixed", left: contextMenu.x, top: contextMenu.y}} onClick={(event) => event.stopPropagation()}>
           <h3>{contextMenu.card.name}</h3>
           <button onClick={() => handleAttack(contextMenu.card)}>Attack</button>
-          <button onClick={() => setContextMenu(null)}>Rest</button>
-          <button onClick={() => setContextMenu(null)}>Activate</button>
-          <button onClick={() => setContextMenu(null)}>Discard</button>
+          <button onClick={() => handleResting(contextMenu.card)}>Rest</button>
+          <button onClick={() => handleActivate(contextMenu.card)}>Activate</button>
+          <button onClick={() => handleDiscard(contextMenu.card)}>Discard</button>
         </div>
       )}
     </main>

@@ -13,6 +13,7 @@ class Card(ABC):
         groups=None,
         description="NO-DESC"
     ):
+    
         self.ink_cost = ink_cost
         self.description = description
 
@@ -21,6 +22,7 @@ class Card(ABC):
         self.atk = atk
 
         self.direction = direction
+        self.resting = False
         self.sprite = sprite
 
         self.groups = groups or []
